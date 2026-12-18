@@ -155,7 +155,7 @@ SystemSuspend::SystemSuspend(unique_fd wakeupCountFd, unique_fd stateFd, unique_
                              const sp<SuspendControlService>& controlService,
                              const sp<SuspendControlServiceInternal>& controlServiceInternal,
                              bool useSuspendCounter)
-    : mSuspendCounter(0),
+    : mRsSuspendCounter(suspend_rs_counter_new(), &suspend_rs_counter_free),
       mWakeupCountFd(std::move(wakeupCountFd)),
       mStateFd(std::move(stateFd)),
       mSuspendStatsFd(std::move(suspendStatsFd)),
@@ -297,7 +297,7 @@ void SystemSuspend::incSuspendCounter(const string& name) {
     WriteStringToFd(kUserspaceAbort, mWakeLockFd);
     auto l = std::lock_guard(mAutosuspendLock);
     if (mUseSuspendCounter) {
-        mSuspendCounter++;
+        suspend_rs_counter_inc(mRsSuspendCounter.get(), nullptr);
     } else {
         if (!WriteStringToFd(name, mWakeLockFd)) {
             PLOG(ERROR) << "error writing " << name << " to " << kSysPowerWakeLock;
@@ -313,7 +313,9 @@ void SystemSuspend::incSuspendCounter(const string& name) {
 void SystemSuspend::decSuspendCounter(const string& name) {
     auto l = std::lock_guard(mAutosuspendLock);
     if (mUseSuspendCounter) {
-        if (--mSuspendCounter == 0) {
+        bool reachedZero = false;
+        suspend_rs_counter_dec(mRsSuspendCounter.get(), &reachedZero);
+        if (reachedZero) {
             mAutosuspendCondVar.notify_one();
         }
     } else {
@@ -381,7 +383,8 @@ void SystemSuspend::initAutosuspendLocked() {
                 shouldSleep = false;
 
                 mAutosuspendCondVar.wait(autosuspendLock, [this]() REQUIRES(mAutosuspendLock) {
-                    return mSuspendCounter == 0 || !mAutosuspendEnabled;
+                    return suspend_rs_counter_get(mRsSuspendCounter.get()) == 0 ||
+                           !mAutosuspendEnabled;
                 });
 
                 if (!mAutosuspendEnabled) continue;
@@ -402,7 +405,7 @@ void SystemSuspend::initAutosuspendLocked() {
                 }
 
                 // Check suspend counter hasn't increased while checking client liveness
-                if (mSuspendCounter > 0) {
+                if (suspend_rs_counter_get(mRsSuspendCounter.get()) > 0) {
                     continue;
                 }
 

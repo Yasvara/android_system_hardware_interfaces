@@ -69,6 +69,7 @@ cc_defaults {
         "android.system.suspend.control-V1-cpp",
         "android.system.suspend.control.internal-cpp",
         "libSuspendProperties",
+        "libsuspend_rs",
     ],
     srcs: [
         "SuspendControlService.cpp",
@@ -117,6 +118,7 @@ cc_test {
         "android.system.suspend.control-V1-cpp",
         "android.system.suspend.control.internal-cpp",
         "libgmock",
+        "libsuspend_rs",
     ],
     tidy_timeout_srcs: [
         "SystemSuspendUnitTest.cpp",

@@ -25,6 +25,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -32,6 +33,7 @@
 #include "WakeLockEntryList.h"
 #include "WakeupList.h"
 #include "SuspendInfoHistogram.h"
+#include "suspend_rs.h"
 
 namespace android {
 namespace system {
@@ -128,7 +130,7 @@ class SystemSuspend : public RefBase {
     void logKernelWakeLockStats();
 
     std::condition_variable mAutosuspendCondVar GUARDED_BY(mAutosuspendLock);
-    uint32_t mSuspendCounter GUARDED_BY(mAutosuspendLock);
+    std::unique_ptr<AtomicSuspendCounter, decltype(&suspend_rs_counter_free)> mRsSuspendCounter;
 
     std::vector<sp<IBinder>> mAutosuspendClientTokens GUARDED_BY(mAutosuspendClientTokensLock);
     std::atomic<bool> mAutosuspendEnabled GUARDED_BY(mAutosuspendLock){false};

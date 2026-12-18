@@ -17,8 +17,11 @@
 #ifndef ANDROID_SYSTEM_SYSTEM_SUSPEND_V1_0_SUSPEND_INFO_HISTOGRAM_H
 #define ANDROID_SYSTEM_SYSTEM_SUSPEND_V1_0_SUSPEND_INFO_HISTOGRAM_H
 
-#include <vector>
 #include <algorithm>
+#include <memory>
+#include <vector>
+
+#include "suspend_rs.h"
 
 namespace android {
 namespace system {
@@ -33,14 +36,20 @@ class SuspendInfoHistogram {
      * (e.g. {1000, 2500} creates 3 bins: <1000, 1000-2499, >=2500).
      */
     SuspendInfoHistogram(const std::vector<int64_t>& upperBounds)
-        : mBinUpperBounds(getSortedCopy(upperBounds)) {
-        // The number of bins is always 1 more than the number of boundaries.
-        mBinCounts.resize(mBinUpperBounds.size() + 1, 0);
-    }
+        : mEngine(suspend_rs_histogram_new(upperBounds.data(), upperBounds.size()),
+                  &suspend_rs_histogram_free),
+          mBinCounts(upperBounds.size() + 1, 0) {}
+
+    SuspendInfoHistogram(SuspendInfoHistogram&&) noexcept = default;
+    SuspendInfoHistogram& operator=(SuspendInfoHistogram&&) noexcept = default;
+    SuspendInfoHistogram(const SuspendInfoHistogram&) = delete;
+    SuspendInfoHistogram& operator=(const SuspendInfoHistogram&) = delete;
 
     void addSample(int64_t sample) {
-        size_t binIndex = getSampleBinIndex(sample);
-        mBinCounts[binIndex]++;
+        if (mEngine) {
+            suspend_rs_histogram_add(mEngine.get(), sample);
+            suspend_rs_histogram_copy_buckets(mEngine.get(), mBinCounts.data(), mBinCounts.size());
+        }
     }
 
     /**
@@ -50,28 +59,10 @@ class SuspendInfoHistogram {
     const std::vector<int64_t>& getBinCounts() const { return mBinCounts; }
 
    private:
-    static std::vector<int64_t> getSortedCopy(const std::vector<int64_t>& values) {
-        auto sortedValues = values;
-        std::sort(sortedValues.begin(), sortedValues.end());
-        return sortedValues;
-    }
+    std::unique_ptr<SuspendInfoHistogramEngine, decltype(&suspend_rs_histogram_free)> mEngine;
 
-    // Holds the boundaries for this specific histogram instance
-    const std::vector<int64_t> mBinUpperBounds;
-
-    // Holds the counts for this instance
+    // Cached counts synced from the Rust NEON histogram engine
     std::vector<int64_t> mBinCounts;
-
-    size_t getSampleBinIndex(int64_t sample) const {
-        // For the expected small number of bins (<= 10)
-        // a linear scan outperforms a binary search.
-        for (size_t i = 0; i < mBinUpperBounds.size(); ++i) {
-            if (mBinUpperBounds[i] > sample) {
-                return i;
-            }
-        }
-        return mBinUpperBounds.size();
-    }
 };
 
 }  // namespace V1_0

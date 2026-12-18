@@ -15,6 +15,7 @@
  */
 
 #include "WakeLockEntryList.h"
+#include "suspend_rs.h"
 
 #include <android-base/file.h>
 #include <android-base/logging.h>
@@ -576,7 +577,8 @@ WakeLockInfo WakeLockEntryList::createKernelEntry(ScratchSpace* ss, int wakeLock
         }
 
         int64_t statVal;
-        if (!ParseInt(ss->valStr, &statVal)) {
+        if (!suspend_rs_parse_i64(reinterpret_cast<const uint8_t*>(ss->valStr.data()),
+                                  ss->valStr.size(), &statVal)) {
             std::string path;
             if (Readlink(StringPrintf("/proc/self/fd/%d", statFd), &path)) {
                 LOG(ERROR) << "Unexpected format for wakelock stat value (" << ss->valStr

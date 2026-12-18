@@ -1,0 +1,24 @@
+// Copyright (C) 2026 Yasvara OS
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_ffi_static {
+    name: "libsuspend_rs",
+    defaults: ["yasvara_hw_rust_defaults"],
+    crate_name: "suspend_rs",
+    edition: "2021",
+    srcs: ["src/lib.rs"],
+    include_dirs: ["include"],
+    vendor_available: false,
+}
+
+rust_test_host {
+    name: "libsuspend_rs_test",
+    crate_name: "suspend_rs",
+    edition: "2021",
+    srcs: ["src/lib.rs"],
+    test_suites: ["general-tests"],
+}

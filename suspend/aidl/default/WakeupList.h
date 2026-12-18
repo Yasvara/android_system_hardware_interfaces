@@ -19,8 +19,12 @@
 
 #include <utils/Mutex.h>
 
-#include <list>
-#include <unordered_map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "suspend_rs.h"
 
 using ::android::system::suspend::internal::WakeupInfo;
 
@@ -40,14 +44,10 @@ class WakeupList {
     void update(const std::vector<std::string>& wakeupReasons);
 
    private:
-    void evict() REQUIRES(mLock);
-    void insert(WakeupInfo entry) REQUIRES(mLock);
-    void erase(std::list<WakeupInfo>::iterator entry) REQUIRES(mLock);
-
     size_t mCapacity;
     mutable std::mutex mLock;
-    std::list<WakeupInfo> mWakeups GUARDED_BY(mLock);
-    std::unordered_map<std::string, std::list<WakeupInfo>::iterator> mLookupTable GUARDED_BY(mLock);
+    std::unique_ptr<WakeupListEngine, decltype(&suspend_rs_wakeup_list_free)> mEngine
+        GUARDED_BY(mLock);
 };
 
 }  // namespace V1_0
