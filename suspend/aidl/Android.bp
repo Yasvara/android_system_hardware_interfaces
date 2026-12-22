@@ -13,6 +13,9 @@ aidl_interface {
         java: {
             sdk_version: "28",
         },
+        rust: {
+            enabled: true,
+        },
     },
 }
 
@@ -37,6 +40,9 @@ aidl_interface {
         },
         java: {
             sdk_version: "28",
+        },
+        rust: {
+            enabled: true,
         },
     },
     versions: ["1"],

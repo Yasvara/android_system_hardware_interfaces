@@ -85,17 +85,24 @@ vintf_fragment {
     src: "android.system.suspend-service.xml",
 }
 
-cc_binary {
+rust_binary {
     name: "android.system.suspend-service",
     relative_install_path: "hw",
-    defaults: [
-        "android.system.suspend-service_defaults",
+    defaults: ["yasvara_hw_rust_defaults"],
+    prefer_rlib: true,
+    crate_name: "suspend_service",
+    edition: "2021",
+    srcs: ["rust/src/service.rs"],
+    rustlibs: [
+        "android.system.suspend-V1-rust",
+        "android.system.suspend.control-V1-rust",
+        "android.system.suspend.control.internal-rust",
+        "libbinder_rs",
+        "libsuspend_core",
     ],
     init_rc: ["android.system.suspend-service.rc"],
     vintf_fragment_modules: ["android.system.suspend-service.xml"],
-    srcs: [
-        "main.cpp",
-    ],
+    vendor_available: false,
 }
 
 // Unit tests for ISystemSuspend implementation.
